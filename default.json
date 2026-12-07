@@ -3,7 +3,6 @@
   "description": "Patrick's shared Renovate rules; repositories extend github>pdreker/renovate-config",
   "extends": [
     "config:recommended",
-    "docker:pinDigests",
     "helpers:pinGitHubActionDigests",
     ":configMigration",
     "abandonments:recommended",
@@ -11,7 +10,9 @@
   ],
   "timezone": "Europe/Berlin",
   "minimumReleaseAge": "7 days",
+  "minimumReleaseAgeBehaviour": "timestamp-optional",
   "internalChecksFilter": "strict",
+  "platformAutomerge": false,
   "dependencyDashboard": {
     "enabled": true
   },
@@ -20,13 +21,14 @@
   ],
   "lockFileMaintenance": {
     "enabled": true,
+    "automerge": true,
     "schedule": [
       "before 6am on monday"
     ]
   },
   "packageRules": [
     {
-      "description": "Pinning changes no version, it records the one in use (digest, Action SHA): no cooling-off",
+      "description": "Pinning changes no version, it records the one in use (Action SHA): no cooling-off",
       "matchUpdateTypes": [
         "pin",
         "pinDigest"
@@ -34,7 +36,7 @@
       "minimumReleaseAge": null
     },
     {
-      "description": "Lock file maintenance has no release timestamps, so the stability check would stay pending forever; the package manager enforces the cooling-off there",
+      "description": "Lock file maintenance has no release timestamps; the package manager enforces the cooling-off there (uv: exclude-newer)",
       "matchUpdateTypes": [
         "lockFileMaintenance"
       ],
@@ -77,6 +79,35 @@
       "schedule": [
         "before 6am on monday"
       ]
+    },
+    {
+      "description": "Everything below major merges itself once its week is over and CI is green; a Renovate PR left open means CI failed or it needs a person. Renovate merges on a later run itself (platformAutomerge off): in repositories without required checks GitHub would merge before CI ran",
+      "matchUpdateTypes": [
+        "minor",
+        "patch",
+        "digest",
+        "pin",
+        "pinDigest"
+      ],
+      "automerge": true
+    },
+    {
+      "description": "A new Python or Node minor in a container image changes the runtime the code runs on, which CI does not test: a person looks at it. It holds back that week's group PR",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "python",
+        "node",
+        "docker.io/library/python",
+        "docker.io/library/node",
+        "docker.io/python",
+        "docker.io/node"
+      ],
+      "matchUpdateTypes": [
+        "minor"
+      ],
+      "automerge": false
     }
   ]
 }
