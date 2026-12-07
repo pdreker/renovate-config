@@ -17,23 +17,25 @@ public repositories ("Cannot find preset's package"). It holds rules only, nothi
 What `default.json` sets:
 
 - `config:recommended`, time zone Europe/Berlin, the Dependency Dashboard, label `dependencies`.
-- **7 days' cooling-off** (`minimumReleaseAge`): a release becomes a PR only after a week.
-- **Pinned versions:** container base images with a digest, GitHub Actions on a commit SHA (the
-  tag stays as a comment). Pinning itself skips the cooling-off: it changes no version.
-- **Exact versions, from a registry with release dates.** The week can only be measured against a
-  release date: Docker Hub dates a tag by its last push, so a floating tag (`3.14-slim`, `latest`)
-  starts the week again on every rebuild, and GHCR, Quay and ECR give no dates at all, so their
-  updates wait forever. Use `name:x.y.z@sha256:…`, from Docker Hub where the image is there too.
-  See [Minimum Release Age, digest updates](https://docs.renovatebot.com/key-concepts/minimum-release-age/#digest-updates).
+- **7 days' cooling-off** (`minimumReleaseAge`) for every new *version*: a release becomes a PR
+  only after a week (`internalChecksFilter: strict`), so a PR never waits on
+  `renovate/stability-days`.
+- **Updates without a release date are not held** (`minimumReleaseAgeBehaviour:
+  timestamp-optional`): a rebuilt image, an Action tag that moved, a commit pin on a branch or a
+  registry without dates (GHCR, Quay, ECR) comes without the week instead of hanging forever.
+- **Exact versions:** container images as `name:x.y.z` (no digest: a rebuild of the same version,
+  such as OS patches in a base image, comes with the next build), GitHub Actions on a commit SHA
+  with the exact version as a comment (`@sha # v1.2.3`), since a moved Action tag is a known attack.
+  Pinning skips the cooling-off: it changes no version.
+- **Automerge below major:** minor, patch, digest, pins and lock file maintenance merge themselves
+  once CI is green. Renovate merges on a later run itself (`platformAutomerge: false`), since
+  GitHub would merge right away in a repository without required checks. A Renovate PR left open
+  means: CI failed, or a person has to look (majors, a new Python or Node minor in an image).
 - **Lock file maintenance** every Monday before 6 am: one PR that refreshes the whole lock file,
-  indirect dependencies included. Renovate sees no release dates here, so its cooling-off check
-  would stay pending forever; the rule turns it off for this PR. The package manager enforces the
-  week instead (for uv: `exclude-newer = "1 week"` under `[tool.uv]` in `pyproject.toml`).
-- **Third-party updates below major, weekly in one PR** (Monday before 6 am, like lock file
-  maintenance): minor, patch and digest updates of everything except the own projects land
-  together. Every PR and its merge cost GitHub Actions minutes in private repositories, and one
-  update per PR spent hundreds of minutes a month. Major updates stay one PR each; own projects
-  stay separate and immediate, so a rollout does not wait a week.
+  indirect dependencies included. Renovate sees no release dates here; the package manager
+  enforces the week instead (for uv: `exclude-newer = "1 week"` under `[tool.uv]` in
+  `pyproject.toml`).
+- **Third-party updates below major weekly:** one grouped PR per repository, Monday before 6 am.
 - **Own projects** (`pdreker/**`, `docker.io/pdreker/**`, `ghcr.io/pdreker/**`: the shared
   workflows and the own images) skip the cooling-off: their dependencies already waited their
   week in their own repositories.
